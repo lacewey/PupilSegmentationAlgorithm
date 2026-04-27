@@ -1,0 +1,87 @@
+{
+  "version": "5.2.1",
+  "flags": {
+    "eye_state": false
+  },
+  "shapes": [
+    {
+      "label": "eye_region",
+      "points": [
+        [
+          63.07692307692308,
+          101.02564102564104
+        ],
+        [
+          493.33333333333337,
+          335.3846153846154
+        ]
+      ],
+      "group_id": null,
+      "description": "open",
+      "shape_type": "rectangle",
+      "flags": {
+        "eye_state": true
+      }
+    },
+    {
+      "label": "pupil_contour",
+      "points": [
+        [
+          258.46153846153845,
+          147.69230769230768
+        ],
+        [
+          363.0769230769231,
+          250.76923076923077
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "pupil_center",
+      "points": [
+        [
+          310.7692307692308,
+          196.4102564102564
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "point",
+      "flags": {}
+    },
+    {
+      "label": "cr_point1",
+      "points": [
+        [
+          284.61538461538464,
+          223.07692307692307
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "point",
+      "flags": {}
+    },
+    {
+      "label": "cr_point2",
+      "points": [
+        [
+          308.71794871794873,
+          223.07692307692307
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "point",
+      "flags": {}
+    }
+  ],
+  "imagePath": "..\\images\\S02_001027.jpg",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

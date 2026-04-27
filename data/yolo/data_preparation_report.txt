@@ -1,0 +1,32 @@
+
+========================================
+YOLOv11 数据准备报告
+========================================
+
+【数据来源】
+  原始图像: D:/Users/HUAWEI/PycharmProjects/PupilSegmentationAlgorithm\data/raw/eyetracking_datasets
+  清洗后总数: 4937 张
+  测试集: 2100 张（来自 test_set.csv）
+
+【数据划分】
+  训练集: 2269 张
+  验证集: 568 张
+  测试集: 2100 张
+
+【YOLO数据位置】
+  图像目录: D:/Users/HUAWEI/PycharmProjects/PupilSegmentationAlgorithm\data/yolo\images
+  标签目录: D:/Users/HUAWEI/PycharmProjects/PupilSegmentationAlgorithm\data/yolo\labels
+
+【类别】
+  class_id: 0
+  类别名: pupil
+
+【配置文件】
+  D:/Users/HUAWEI/PycharmProjects/PupilSegmentationAlgorithm\data/yolo\dataset.yaml
+
+【转换结果】
+  训练集: 2269/2269 成功
+  验证集: 568/568 成功
+  测试集: 2100/2100 成功
+
+========================================

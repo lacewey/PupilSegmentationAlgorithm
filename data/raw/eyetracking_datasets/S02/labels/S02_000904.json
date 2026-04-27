@@ -1,0 +1,31 @@
+{
+  "version": "5.2.1",
+  "flags": {
+    "eye_state": false
+  },
+  "shapes": [
+    {
+      "label": "eye_region",
+      "points": [
+        [
+          43.07692307692308,
+          191.7948717948718
+        ],
+        [
+          501.53846153846155,
+          352.8205128205128
+        ]
+      ],
+      "group_id": null,
+      "description": "half",
+      "shape_type": "rectangle",
+      "flags": {
+        "eye_state": true
+      }
+    }
+  ],
+  "imagePath": "..\\images\\S02_000904.jpg",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
