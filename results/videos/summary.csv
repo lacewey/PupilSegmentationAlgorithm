@@ -1,0 +1,5 @@
+video,total_frames,success_count,success_rate,avg_error,median_error,max_error
+1.avi,3135,3087,98.4688995215311,,,
+2.avi,3171,3089,97.41406496373384,,,
+3.avi,3176,3166,99.68513853904281,,,
+4.avi,3175,3075,96.8503937007874,,,

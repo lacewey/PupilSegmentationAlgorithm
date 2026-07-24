@@ -1,179 +1,114 @@
-"""
-批量测试椭圆拟合算法（改进版）
-使用改进后的 detect_pupil_ellipse 函数
-"""
-
 import cv2
 import pandas as pd
 import os
 import sys
+import numpy as np
 from tqdm import tqdm
 
 # 添加路径
 sys.path.append("D:/Users/HUAWEI/PycharmProjects/PupilSegmentationAlgorithm/src/preprocessing")
 
-# 导入改进版椭圆拟合函数
+# 导入椭圆拟合函数
 from detect_pupil_ellipse import detect_pupil_ellipse
 
 # =========================================================
-# 配置路径
+# 配置
 # =========================================================
 OUTPUT_DIR = "D:/Users/HUAWEI/PycharmProjects/PupilSegmentationAlgorithm/data/processed"
 RESULTS_DIR = "D:/Users/HUAWEI/PycharmProjects/PupilSegmentationAlgorithm/results"
+EXAMPLE_DIR = os.path.join(RESULTS_DIR, "examples")
 os.makedirs(RESULTS_DIR, exist_ok=True)
+os.makedirs(EXAMPLE_DIR, exist_ok=True)
+
+TOLERANCE = 10  # 容忍半径10px
+TOP_N_EXAMPLES = 3  # 每类保存3个高误差示例图
 
 # 加载测试集
-test_set_path = os.path.join(OUTPUT_DIR, "test_set.csv")
-if not os.path.exists(test_set_path):
-    print(f"错误: 找不到 {test_set_path}")
-    exit(1)
-
-test_set = pd.read_csv(test_set_path)
-print(f"测试集规模: {len(test_set)} 张")
-print(f"条件分布:\n{test_set['condition'].value_counts()}")
+test_set = pd.read_csv(os.path.join(OUTPUT_DIR, "test_set.csv"))
+print(f"测试集规模: {len(test_set)}")
 
 # =========================================================
 # 批量测试
 # =========================================================
 results = []
 
-for idx, row in tqdm(test_set.iterrows(), total=len(test_set), desc="改进版椭圆拟合检测"):
+for idx, row in tqdm(test_set.iterrows(), total=len(test_set)):
     img_path = row['image_path']
     true_cx = row['pupil_center_x']
     true_cy = row['pupil_center_y']
     condition = row['condition']
 
-    # 读取图像
     image = cv2.imread(img_path)
     if image is None:
-        results.append({
-            'image_id': row['image_id'],
-            'condition': condition,
-            'success': False,
-            'pred_cx': None,
-            'pred_cy': None,
-            'error_px': None,
-            'time_ms': None,
-            'true_cx': true_cx,
-            'true_cy': true_cy
-        })
+        results.append({'condition': condition, 'success': False, 'error_px': None, 'image_path': img_path})
         continue
 
-    # 改进版椭圆拟合检测
-    json_path = img_path.replace('images', 'labels').replace('.jpg', '.json')
-    center, success, elapsed, _ = detect_pupil_ellipse(image, json_path=json_path, visualize=False)
+    # 调用椭圆拟合函数
+    center, success, elapsed, vis_img = detect_pupil_ellipse(image, visualize=True)
 
-    # 计算像素误差
-    error_px = None
-    if success and center[0] is not None:
-        error_px = ((center[0] - true_cx) ** 2 + (center[1] - true_cy) ** 2) ** 0.5
+    if not success or center[0] is None:
+        results.append({'condition': condition, 'success': False, 'error_px': None, 'image_path': img_path})
+    else:
+        error = np.hypot(center[0] - true_cx, center[1] - true_cy)
+        results.append({'condition': condition, 'success': True, 'error_px': error, 'image_path': img_path, 'vis_img': vis_img})
 
-    results.append({
-        'image_id': row['image_id'],
-        'condition': condition,
-        'success': success,
-        'pred_cx': center[0] if success else None,
-        'pred_cy': center[1] if success else None,
-        'error_px': error_px,
-        'time_ms': elapsed,
-        'true_cx': true_cx,
-        'true_cy': true_cy
-    })
+df = pd.DataFrame(results)
 
 # =========================================================
-# 保存结果
+# 评估指标
 # =========================================================
-results_df = pd.DataFrame(results)
-results_df.to_csv(os.path.join(RESULTS_DIR, "ellipse_improved_results.csv"), index=False)
-print(f"\n✅ 结果已保存: {RESULTS_DIR}/ellipse_improved_results.csv")
+print("\n" + "="*60)
+print(f"椭圆拟合算法评估（容忍半径={TOLERANCE}px）")
+print("="*60)
 
-# =========================================================
-# 统计汇总
-# =========================================================
-print("\n" + "="*50)
-print("改进版椭圆拟合算法性能统计")
-print("="*50)
+for cond in ['normal', 'transition', 'head_pose']:
+    sub = df[df['condition'] == cond]
+    total = len(sub)
+    success_mask = sub['success'] == True
+    success_count = success_mask.sum()
+    errors = sub[success_mask]['error_px'].dropna()
 
-# 总体统计
-total = len(results_df)
-success_count = results_df['success'].sum()
-success_rate = success_count / total * 100
+    mean_err = errors.mean() if len(errors) > 0 else 0.0
+    median_err = errors.median() if len(errors) > 0 else 0.0
+    dr_k = ((sub['success'] == True) & (sub['error_px'] <= TOLERANCE)).sum() / total * 100
+    detection_rate = success_count / total * 100
 
-print(f"\n【总体性能】")
-print(f"  总样本: {total}")
-print(f"  成功检测: {success_count}")
-print(f"  失败: {total - success_count}")
-print(f"  成功率: {success_rate:.2f}%")
+    print(f"\n【{cond}】")
+    print(f"  样本数: {total}")
+    print(f"  检测成功率: {detection_rate:.2f}%")
+    print(f"  平均误差: {mean_err:.2f} px")
+    print(f"  中位数误差: {median_err:.2f} px")
+    print(f"  DR_{TOLERANCE} (误差≤{TOLERANCE}px占比): {dr_k:.2f}%")
+    if len(errors) > 0:
+        print(f"  最大误差: {errors.max():.2f} px")
 
-# 处理时间
-valid_time = results_df['time_ms'].dropna()
-if len(valid_time) > 0:
-    print(f"\n【处理时间】")
-    print(f"  平均: {valid_time.mean():.2f} ms")
-    print(f"  中位数: {valid_time.median():.2f} ms")
-    print(f"  标准差: {valid_time.std():.2f} ms")
-    print(f"  最小: {valid_time.min():.2f} ms")
-    print(f"  最大: {valid_time.max():.2f} ms")
-    print(f"  等效FPS: {1000/valid_time.mean():.1f} 帧/秒")
-
-# 像素误差（仅成功检测的）
-valid_errors = results_df['error_px'].dropna()
-if len(valid_errors) > 0:
-    print(f"\n【像素误差】")
-    print(f"  平均: {valid_errors.mean():.2f} 像素")
-    print(f"  中位数: {valid_errors.median():.2f} 像素")
-    print(f"  标准差: {valid_errors.std():.2f} 像素")
-    print(f"  75%分位: {valid_errors.quantile(0.75):.2f} 像素")
-    print(f"  90%分位: {valid_errors.quantile(0.9):.2f} 像素")
-
-# 按条件分组统计
-print(f"\n【按条件分组】")
-for condition in ['normal', 'transition', 'head_pose']:
-    cond_df = results_df[results_df['condition'] == condition]
-    cond_total = len(cond_df)
-    cond_success = cond_df['success'].sum()
-    cond_rate = cond_success / cond_total * 100 if cond_total > 0 else 0
-
-    cond_errors = cond_df['error_px'].dropna()
-    cond_mean_error = cond_errors.mean() if len(cond_errors) > 0 else None
-    cond_median_error = cond_errors.median() if len(cond_errors) > 0 else None
-
-    print(f"\n  {condition}:")
-    print(f"    样本数: {cond_total}")
-    print(f"    成功率: {cond_rate:.2f}%")
-    if cond_mean_error:
-        print(f"    平均误差: {cond_mean_error:.2f} 像素")
-        print(f"    中位数误差: {cond_median_error:.2f} 像素")
+    # =====================================================
+    # 保存高误差示例图
+    # =====================================================
+    top_errors = sub[success_mask].nlargest(TOP_N_EXAMPLES, 'error_px')
+    for i, row_err in top_errors.iterrows():
+        vis = row_err['vis_img']
+        filename = f"{cond}_high_error_{i}.png"
+        cv2.imwrite(os.path.join(EXAMPLE_DIR, filename), vis)
 
 # =========================================================
-# 与基础版对比
+# 整体统计
 # =========================================================
-print("\n" + "="*50)
-print("与基础版椭圆拟合对比")
-print("="*50)
+total_all = len(df)
+success_all = df['success'].sum()
+errors_all = df[df['success'] == True]['error_px'].dropna()
+mean_err_all = errors_all.mean() if len(errors_all) > 0 else 0.0
+median_err_all = errors_all.median() if len(errors_all) > 0 else 0.0
+dr_k_all = ((df['success'] == True) & (df['error_px'] <= TOLERANCE)).sum() / total_all * 100
+detection_rate_all = success_all / total_all * 100
 
-# 加载基础版结果
-basic_results_path = os.path.join(RESULTS_DIR, "ellipse_results.csv")
-if os.path.exists(basic_results_path):
-    basic_df = pd.read_csv(basic_results_path)
-    basic_errors = basic_df['error_px'].dropna()
-    basic_time = basic_df['time_ms'].dropna()
-    basic_success = basic_df['success'].sum()
+print(f"\n【整体】")
+print(f"  样本数: {total_all}")
+print(f"  检测成功率: {detection_rate_all:.2f}%")
+print(f"  平均误差: {mean_err_all:.2f} px")
+print(f"  中位数误差: {median_err_all:.2f} px")
+print(f"  DR_{TOLERANCE} (误差≤{TOLERANCE}px占比): {dr_k_all:.2f}%")
+if len(errors_all) > 0:
+    print(f"  最大误差: {errors_all.max():.2f} px")
 
-    print(f"\n                基础版      改进版      提升")
-    print(f"成功率(%):      {basic_success/len(basic_df)*100:.2f}        {success_rate:.2f}        {success_rate - basic_success/len(basic_df)*100:.2f}")
-    print(f"平均误差(px):   {basic_errors.mean():.2f}        {valid_errors.mean():.2f}        {basic_errors.mean() - valid_errors.mean():.2f}")
-    print(f"中位数误差(px): {basic_errors.median():.2f}        {valid_errors.median():.2f}        {basic_errors.median() - valid_errors.median():.2f}")
-    print(f"平均时间(ms):   {basic_time.mean():.2f}        {valid_time.mean():.2f}        {basic_time.mean() - valid_time.mean():.2f}")
-else:
-    print("未找到基础版结果文件，请先运行基础版测试")
-
-# =========================================================
-# 输出失败样本
-# =========================================================
-failed_df = results_df[results_df['success'] == False]
-if len(failed_df) > 0:
-    print(f"\n【失败样本示例】共 {len(failed_df)} 张")
-    print(failed_df[['image_id', 'condition']].head(10).to_string(index=False))
-    if len(failed_df) > 10:
-        print(f"  ... 还有 {len(failed_df) - 10} 张")
+print("\n示例图已保存至:", EXAMPLE_DIR)
